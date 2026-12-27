@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: melodymate-api
+    name: music-cloud-backend-2
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
