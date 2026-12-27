@@ -1,5 +1,5 @@
 from __future__ import annotations
-import os, uuid, shutil, subprocess
+import os, uuid, shutil, subprocess, json
 from pathlib import Path
 from typing import Optional
 import numpy as np
@@ -12,6 +12,30 @@ from fastapi.middleware.cors import CORSMiddleware
 ROOT = Path(os.getenv('DATA_DIR', '/tmp/melodymate-data'))
 ROOT.mkdir(parents=True, exist_ok=True)
 JOBS = {}
+
+def valid_job_id(job_id: str) -> bool:
+    try:
+        uuid.UUID(job_id)
+        return True
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+def read_saved_job(job_id: str):
+    if not valid_job_id(job_id):
+        raise HTTPException(status_code=404, detail='Job not found')
+    if job_id in JOBS:
+        return JOBS[job_id]
+    metadata = ROOT / job_id / 'job.json'
+    if not metadata.is_file():
+        raise HTTPException(status_code=404, detail='Job not found')
+    try:
+        with metadata.open('r', encoding='utf-8') as handle:
+            job = json.load(handle)
+        JOBS[job_id] = job
+        return job
+    except (OSError, json.JSONDecodeError):
+        raise HTTPException(status_code=404, detail='Job not found')
+
 app = FastAPI(title='MelodyMate Music API', version='1.0.0')
 app.add_middleware(CORSMiddleware, allow_origins=['*'], allow_methods=['*'], allow_headers=['*'])
 
@@ -211,6 +235,9 @@ async def create_job(audio: UploadFile=File(...), lyrics: str=Form(''), instrume
             subprocess.run([ffmpeg_bin,'-y','-loglevel','error','-i',str(folder/'backing.wav'),str(folder/'backing.mp3')],check=True)
             mp3_ok=True
         JOBS[job_id]={'job_id':job_id,'state':'completed','progress':100,'message':'အသံခွဲခြမ်းပြီးပါပြီ။ Key/Chord သည် ခန့်မှန်းချက်ဖြစ်သည်။','analysis':{'key':detected_key,'bpm':bpm,'chords_from_lyrics':chords,'engine':'librosa chroma estimate','duration_seconds':duration,'instrument':selected_instrument},'results':{'mp3':mp3_ok,'wav':True,'midi':True}}
+        # Persist job metadata so status remains available after a worker restart.
+        with (folder / 'job.json').open('w', encoding='utf-8') as handle:
+            json.dump(JOBS[job_id], handle, ensure_ascii=False)
         return {'job_id':job_id}
     except Exception as e:
         shutil.rmtree(folder,ignore_errors=True)
@@ -218,11 +245,12 @@ async def create_job(audio: UploadFile=File(...), lyrics: str=Form(''), instrume
 
 @app.get('/v1/jobs/{job_id}')
 def get_job(job_id:str):
-    if job_id not in JOBS: raise HTTPException(status_code=404,detail='Job not found')
-    return JOBS[job_id]
+    return read_saved_job(job_id)
 
 @app.get('/v1/jobs/{job_id}/files/{kind}')
 def get_file(job_id:str,kind:str):
+    if not valid_job_id(job_id):
+        raise HTTPException(status_code=404, detail='Job not found')
     folder=ROOT/job_id
     mapping={
         'mp3': ('mix.mp3', 'audio/mpeg'),
