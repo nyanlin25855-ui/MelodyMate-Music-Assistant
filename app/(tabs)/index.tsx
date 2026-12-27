@@ -15,7 +15,7 @@ import {
 
 import { ScreenContainer } from "@/components/screen-container";
 
-const API_BASE = String(Constants.expoConfig?.extra?.apiBaseUrl || "https://melodymate-api.onrender.com").replace(/\/$/, "");
+const API_BASE = String(Constants.expoConfig?.extra?.apiBaseUrl || "https://music-cloud-backend-2.onrender.com").replace(/\/$/, "");
 type Instrument = "piano" | "guitar" | "band";
 type Phase = "idle" | "uploading" | "analyzing" | "completed" | "failed";
 
