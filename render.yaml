@@ -1,11 +1,7 @@
 services:
   - type: web
     name: melodymate-api
-    runtime: python
+    runtime: docker
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./Dockerfile
     healthCheckPath: /
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.11
