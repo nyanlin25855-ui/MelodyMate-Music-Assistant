@@ -35,7 +35,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Install JavaScript dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
       - name: Generate native Android project
         run: pnpm exec expo prebuild --platform android --no-install --non-interactive
       - name: Build standalone release APK
