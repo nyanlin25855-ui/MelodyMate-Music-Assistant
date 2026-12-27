@@ -107,10 +107,10 @@ export default function HomeScreen() {
     if (busy) return;
     setErrorText("");
     try {
-      // Android document providers label audio inconsistently. A single wildcard
-      // is more reliable than a MIME-type array on several phone file managers.
+      // Some Android file managers do not expose audio/* correctly through
+      // the system picker. Open all files, then validate the selected file below.
       const result = await DocumentPicker.getDocumentAsync({
-        type: "audio/*",
+        type: "*/*",
         copyToCacheDirectory: true,
         multiple: false,
       });
