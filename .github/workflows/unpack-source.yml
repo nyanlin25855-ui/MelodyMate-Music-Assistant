@@ -1,0 +1,33 @@
+name: Import MelodyMate source ZIP
+
+on:
+  push:
+    paths:
+      - "MelodyMate_Source_Patched.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          test -f MelodyMate_Source_Patched.zip
+          mkdir -p /tmp/melodymate-source
+          unzip -q MelodyMate_Source_Patched.zip -d /tmp/melodymate-source
+          rsync -a --exclude='.git' /tmp/melodymate-source/ ./
+          rm MelodyMate_Source_Patched.zip
+
+      - name: Commit project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import complete MelodyMate project" || echo "No changes"
+          git push
