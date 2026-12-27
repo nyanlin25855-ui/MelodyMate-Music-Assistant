@@ -1,5 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import * as DocumentPicker from "expo-document-picker";
+import { File } from "expo-file-system";
 import { useMemo, useState } from "react";
 import Constants from "expo-constants";
 import {
@@ -172,11 +173,10 @@ export default function HomeScreen() {
     setStatusText("အသံဖိုင်ကို server သို့ ပို့နေသည်…");
     try {
       const body = new FormData();
-      body.append("audio", {
-        uri: audio.uri,
-        name: audio.name,
-        type: audioMimeType(audio.name, audio.mimeType),
-      } as unknown as Blob);
+      // React Native 0.88 no longer accepts the legacy { uri, name, type }
+      // object as a FormData part. Expo File implements Blob and is supported.
+      const uploadFile = new File(audio.uri);
+      body.append("audio", uploadFile, audio.name);
       body.append("lyrics", lyrics);
       body.append("instrument", instrument);
       body.append("key", "");
