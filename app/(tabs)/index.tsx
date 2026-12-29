@@ -91,11 +91,22 @@ export default function HomeScreen() {
   const [copied, setCopied] = useState("");
 
   const analysis = job?.analysis ?? {};
-  const bpm = numberValue(analysis.bpm);
+  const results = job?.results ?? {};
+  const arrangement = (results.arrangement && typeof results.arrangement === "object")
+    ? results.arrangement as Record<string, unknown>
+    : {};
+  const bpm = numberValue(arrangement.bpm, numberValue(analysis.bpm));
   const key = stringValue(analysis.key, "မသိရသေးပါ");
-  const detectedChords = Array.isArray(analysis.chords_from_lyrics)
-    ? analysis.chords_from_lyrics.filter((item): item is string => typeof item === "string")
+  // Prefer the exact chord sequence used to render the backing track.
+  const renderedChords = Array.isArray(arrangement.chords)
+    ? arrangement.chords.filter((item): item is string => typeof item === "string")
     : [];
+  const detectedChords = renderedChords.length
+    ? renderedChords
+    : Array.isArray(analysis.chords_from_lyrics)
+      ? analysis.chords_from_lyrics.filter((item): item is string => typeof item === "string")
+      : [];
+  const chordSummary = [...new Set(detectedChords)].slice(0, 8);
   const chordDraft = buildChordDraft(lyrics || starterLyrics, detectedChords);
   const stylePrompt = useMemo(() => {
     const instrumentLabel = instrument === "band" ? "layered demo band with keyboard chords, bass and simple drums" : instrument === "piano" ? "warm piano-style accompaniment" : "gentle guitar-style accompaniment";
@@ -300,7 +311,7 @@ export default function HomeScreen() {
               </View>
               <View style={styles.chordStrip}>
                 <Text style={styles.chordLabel}>အသံမှ ခန့်မှန်းထားသော Chord</Text>
-                <Text style={styles.chordValue}>{detectedChords.length ? detectedChords.join("  ·  ") : "Am  ·  F  ·  C  ·  G (draft)"}</Text>
+                <Text style={styles.chordValue}>{chordSummary.length ? chordSummary.join("  ·  ") : "Am  ·  F  ·  C  ·  G (draft)"}</Text>
               </View>
             </Panel>
 
