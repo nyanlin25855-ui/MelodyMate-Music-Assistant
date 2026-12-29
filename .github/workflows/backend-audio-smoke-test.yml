@@ -1,0 +1,21 @@
+name: Backend audio smoke test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/backend-audio-smoke-test.yml"
+  workflow_dispatch:
+
+jobs:
+  audio-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check live backend health
+        run: |
+          curl --fail --silent --show-error https://music-cloud-backend-2.onrender.com/health
+      - name: Generate backing and mix synthetic vocal
+        run: |
+          response="$(curl --fail --silent --show-error --max-time 120 https://music-cloud-backend-2.onrender.com/health/audio-test)"
+          echo "$response"
+          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["ok"] is True; assert d["backing"]["rms_dbfs"] > -65; assert d["mixed"]["rms_dbfs"] > -55; assert d["backing"]["duration_seconds"] >= 7; print("PASS: audible backing and vocal+backing mix verified")' "$response"
