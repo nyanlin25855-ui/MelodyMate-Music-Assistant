@@ -3,8 +3,6 @@ name: Backend audio smoke test
 on:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/backend-audio-smoke-test.yml"
   workflow_dispatch:
 
 jobs:
