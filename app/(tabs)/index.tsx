@@ -202,7 +202,7 @@ export default function HomeScreen() {
     setTimeout(() => setCopied(""), 1800);
   }
 
-  function openResult(kind: "mp3" | "wav" | "midi" | "backing-mp3" | "backing-wav") {
+  function openResult(kind: "mp3" | "wav" | "midi" | "backing_wav") {
     if (!job?.job_id) return;
     Linking.openURL(`${API_BASE}/v1/jobs/${job.job_id}/files/${kind}`);
   }
@@ -330,8 +330,7 @@ export default function HomeScreen() {
               </View>
               <Text style={styles.helper}>နောက်ခံတီးလုံးသီးသန့်</Text>
               <View style={styles.exportRow}>
-                <ExportButton label="Backing MP3" onPress={() => openResult("backing-mp3")} />
-                <ExportButton label="Backing WAV" onPress={() => openResult("backing-wav")} />
+                <ExportButton label="Backing WAV" onPress={() => openResult("backing_wav")} />
                 <ExportButton label="MIDI" onPress={() => openResult("midi")} />
               </View>
             </Panel>
