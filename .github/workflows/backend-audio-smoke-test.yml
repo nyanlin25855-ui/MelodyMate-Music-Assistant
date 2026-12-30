@@ -8,12 +8,65 @@ on:
 jobs:
   audio-smoke-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
       - name: Check live backend health
         run: |
           curl --fail --silent --show-error https://music-cloud-backend-2.onrender.com/health
+
       - name: Generate backing and mix synthetic vocal
         run: |
-          response="$(curl --fail --silent --show-error --max-time 120 https://music-cloud-backend-2.onrender.com/health/audio-test)"
+          response="$(curl --fail --silent --show-error --max-time 180 https://music-cloud-backend-2.onrender.com/health/audio-test)"
           echo "$response"
           python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["ok"] is True; assert d["backing"]["rms_dbfs"] > -65; assert d["mixed"]["rms_dbfs"] > -55; assert d["backing"]["duration_seconds"] >= 7; print("PASS: audible backing and vocal+backing mix verified")' "$response"
+
+      - name: Upload a real multipart audio job and verify exported files
+        shell: bash
+        run: |
+          set -euo pipefail
+          ffmpeg -nostdin -y -f lavfi -i "sine=frequency=220:duration=16:sample_rate=44100" -ac 1 -c:a pcm_s16le vocal-test.wav
+          created="$(curl --fail --silent --show-error --max-time 90 \
+            -F "audio=@vocal-test.wav;type=audio/wav" \
+            -F "lyrics=[Verse 1] Test melody" \
+            -F "instrument=band" \
+            -F "style=emotional Burmese pop ballad" \
+            https://music-cloud-backend-2.onrender.com/v1/jobs)"
+          echo "Created job: $created"
+          job_id="$(python -c 'import json,sys; print(json.loads(sys.argv[1])["job_id"])' "$created")"
+          export JOB_ID="$job_id"
+          python - <<'PY'
+          import json, os, time, urllib.request
+          base = "https://music-cloud-backend-2.onrender.com"
+          job_id = os.environ["JOB_ID"]
+          for attempt in range(90):
+              with urllib.request.urlopen(f"{base}/v1/jobs/{job_id}", timeout=30) as response:
+                  job = json.load(response)
+              print(f"job state={job.get('state')} progress={job.get('progress')} message={job.get('message')}")
+              if job.get("state") == "completed":
+                  results = job.get("results") or {}
+                  assert results.get("mp3"), "MP3 result missing"
+                  assert results.get("backing_wav"), "Backing WAV result missing"
+                  checks = results.get("audio_checks") or {}
+                  assert checks.get("backing", {}).get("rms_dbfs", -120) > -65, "Backing is silent"
+                  assert checks.get("mixed_mp3", {}).get("rms_dbfs", -120) > -55, "Mixed MP3 is too quiet"
+                  print("PASS: multipart upload -> analysis -> arrangement -> backing -> vocal mix completed")
+                  break
+              if job.get("state") == "failed":
+                  raise SystemExit("Backend job failed: " + str(job.get("error")))
+              time.sleep(2)
+          else:
+              raise SystemExit("Backend job timed out")
+          PY
+          curl --fail --silent --show-error --max-time 90 \
+            "https://music-cloud-backend-2.onrender.com/v1/jobs/$job_id/files/mp3" -o result.mp3
+          curl --fail --silent --show-error --max-time 90 \
+            "https://music-cloud-backend-2.onrender.com/v1/jobs/$job_id/files/backing_wav" -o backing.wav
+          test -s result.mp3
+          test -s backing.wav
+          ffprobe -v error -show_entries format=duration -of csv=p=0 result.mp3
+          echo "PASS: downloadable mixed MP3 and backing WAV verified"
