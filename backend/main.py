@@ -194,6 +194,34 @@ def save_midi(chords, bpm, duration, path, instrument='piano'):
         midi.instruments.extend([bass_track, drums_track])
     midi.write(str(path))
 
+def render_soundfont(midi_path, output_path, duration, sr=22050):
+    """Render MIDI through a General MIDI SoundFont when FluidSynth is installed."""
+    fluidsynth = shutil.which('fluidsynth')
+    soundfont = Path('/usr/share/sounds/sf2/FluidR3_GM.sf2')
+    if not fluidsynth or not soundfont.is_file():
+        return False
+    subprocess.run(
+        [fluidsynth, '-ni', '-F', str(output_path), '-r', str(sr),
+         str(soundfont), str(midi_path)],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        timeout=max(90, int(duration * 2.5))
+    )
+    audio, audio_sr = sf.read(str(output_path), dtype='float32', always_2d=False)
+    if audio.ndim == 2:
+        audio = np.mean(audio, axis=1)
+    if audio_sr != sr:
+        audio = librosa.resample(audio, orig_sr=audio_sr, target_sr=sr)
+    target = max(1, int(duration * sr))
+    if len(audio) < target:
+        audio = np.pad(audio, (0, target - len(audio)))
+    else:
+        audio = audio[:target]
+    peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
+    if peak > 1e-8:
+        audio = audio / peak * 0.22
+    sf.write(str(output_path), audio.astype(np.float32), sr)
+    return True
+
 @app.get('/')
 def health(): return {'ok':True,'service':'MelodyMate API','version':'1.0.0'}
 
@@ -215,13 +243,22 @@ async def create_job(audio: UploadFile=File(...), lyrics: str=Form(''), instrume
         detected_key,chroma=estimate_key(y,sr)
         chords=estimate_chords(chroma)
         selected_instrument = instrument if instrument in {'piano', 'guitar', 'band'} else 'piano'
-        backing,_=render_backing(chords,bpm,duration,selected_instrument)
-        # Keep the uploaded vocal as the main track; backing is a separate, quieter layer.
-        mixed=y.astype(np.float32)*0.88 + backing*0.32
-        mixed=np.clip(mixed / max(1.0, float(np.max(np.abs(mixed)))), -1, 1)
-        sf.write(folder/'backing.wav',backing,sr)
+        midi_path=folder/'backing.mid'
+        backing_path=folder/'backing.wav'
+        save_midi(chords,bpm,duration,midi_path,selected_instrument)
+        # Prefer real General MIDI instrument samples; retain the synth fallback if unavailable.
+        soundfont_used=render_soundfont(midi_path,backing_path,duration,sr)
+        if soundfont_used:
+            backing,_=sf.read(str(backing_path),dtype='float32')
+        else:
+            backing,_=render_backing(chords,bpm,duration,selected_instrument)
+            sf.write(backing_path,backing,sr)
+        # Preserve the user's vocal as the lead and add a quieter accompaniment bed.
+        mixed=y.astype(np.float32)*0.88 + backing.astype(np.float32)*0.42
+        peak=float(np.max(np.abs(mixed))) if mixed.size else 0.0
+        if peak > 0.98:
+            mixed=mixed*(0.98/peak)
         sf.write(folder/'mix.wav',mixed,sr)
-        save_midi(chords,bpm,duration,folder/'backing.mid',selected_instrument)
         mp3_ok=False
         ffmpeg_bin = shutil.which('ffmpeg')
         if not ffmpeg_bin:
@@ -234,7 +271,7 @@ async def create_job(audio: UploadFile=File(...), lyrics: str=Form(''), instrume
             subprocess.run([ffmpeg_bin,'-y','-loglevel','error','-i',str(folder/'mix.wav'),str(folder/'mix.mp3')],check=True)
             subprocess.run([ffmpeg_bin,'-y','-loglevel','error','-i',str(folder/'backing.wav'),str(folder/'backing.mp3')],check=True)
             mp3_ok=True
-        JOBS[job_id]={'job_id':job_id,'state':'completed','progress':100,'message':'အသံခွဲခြမ်းပြီးပါပြီ။ Key/Chord သည် ခန့်မှန်းချက်ဖြစ်သည်။','analysis':{'key':detected_key,'bpm':bpm,'chords_from_lyrics':chords,'engine':'librosa chroma estimate','duration_seconds':duration,'instrument':selected_instrument},'results':{'mp3':mp3_ok,'wav':True,'midi':True}}
+        JOBS[job_id]={'job_id':job_id,'state':'completed','progress':100,'message':'အသံခွဲခြမ်းပြီးပါပြီ။ Key/Chord သည် ခန့်မှန်းချက်ဖြစ်သည်။','analysis':{'key':detected_key,'bpm':bpm,'chords_from_lyrics':chords,'engine':'librosa chroma estimate','duration_seconds':duration,'instrument':selected_instrument,'soundfont_rendered':soundfont_used},'results':{'mp3':mp3_ok,'wav':True,'midi':True}}
         # Persist job metadata so status remains available after a worker restart.
         with (folder / 'job.json').open('w', encoding='utf-8') as handle:
             json.dump(JOBS[job_id], handle, ensure_ascii=False)
