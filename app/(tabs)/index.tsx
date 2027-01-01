@@ -18,7 +18,7 @@ import {
 import { ScreenContainer } from "@/components/screen-container";
 
 const API_BASE = String(Constants.expoConfig?.extra?.apiBaseUrl || "https://music-cloud-backend-2.onrender.com").replace(/\/$/, "");
-type Instrument = "piano" | "guitar" | "band";
+type Instrument = "guitar";
 type Phase = "idle" | "uploading" | "analyzing" | "completed" | "failed";
 
 type PickedAudio = {
@@ -82,7 +82,7 @@ function numberValue(value: unknown, fallback?: number) {
 export default function HomeScreen() {
   const [audio, setAudio] = useState<PickedAudio | null>(null);
   const [lyrics, setLyrics] = useState("");
-  const [instrument, setInstrument] = useState<Instrument>("piano");
+  const [instrument] = useState<Instrument>("guitar");
   const [style, setStyle] = useState("emotional Burmese pop ballad");
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState(0);
@@ -110,7 +110,7 @@ export default function HomeScreen() {
   const chordSummary = [...new Set(detectedChords)].slice(0, 8);
   const chordDraft = buildChordDraft(lyrics || starterLyrics, detectedChords);
   const stylePrompt = useMemo(() => {
-    const instrumentLabel = instrument === "band" ? "layered demo band with keyboard chords, bass and simple drums" : instrument === "piano" ? "warm piano-style accompaniment" : "gentle guitar-style accompaniment";
+    const instrumentLabel = "single acoustic guitar accompaniment only, no piano, no bass, no drums; automatically switch between gentle fingerpicking/arpeggios in softer sections and natural strumming in fuller chorus sections";
     const tempo = bpm ? `around ${Math.round(bpm)} BPM` : "slow to mid-slow tempo";
     const keyText = key !== "မသိရသေးပါ" ? `in ${key}` : "with a minor emotional color";
     return `${style}, ${instrumentLabel}, ${tempo}, ${keyText}, intimate vocal, clear verse and emotional chorus, natural live-room mix`;
@@ -279,14 +279,15 @@ export default function HomeScreen() {
         </Panel>
 
         <Panel>
-          <SectionHeader number="03" title="တီးခတ်မယ့်အသံရွေးပါ" hint="Piano / Guitar / Bass + Drum Demo" />
-          <View style={styles.instrumentRow}>
-            <InstrumentButton icon="♬" label="Piano" selected={instrument === "piano"} onPress={() => setInstrument("piano")} />
-            <InstrumentButton icon="♫" label="Guitar" selected={instrument === "guitar"} onPress={() => setInstrument("guitar")} />
-            <InstrumentButton icon="🥁" label="အဖွဲ့ Demo" selected={instrument === "band"} onPress={() => setInstrument("band")} />
+          <SectionHeader number="03" title="နောက်ခံတီးလုံး" hint="ဂစ်တာတစ်မျိုးတည်း · အလိုအလျောက်တီးပုံပြောင်းမည်" />
+          <View style={styles.guitarOnlyCard}>
+            <Text style={styles.guitarOnlyIcon}>♫</Text>
+            <View style={styles.guitarOnlyCopy}>
+              <Text style={styles.guitarOnlyTitle}>Acoustic Guitar သာ</Text>
+              <Text style={styles.helper}>အေးဆေးတဲ့အပိုင်းမှာ ကြိုးတစ်ချောင်းချင်းတီးမယ်။ Chorus မှာ Chord တွေကို Strumming နဲ့ အားဖြည့်မယ်။ Piano၊ Bass၊ Drum မပါဝင်ပါ။</Text>
+            </View>
           </View>
-          <Text style={styles.helper}>အဖွဲ့ Demo တွင် Chord + Bass + Drum ပါဝင်သော်လည်း တကယ့်တူရိယာအသံမဟုတ်ဘဲ Synth အသံတုပြုလုပ်ထားခြင်းဖြစ်သည်။</Text>
-          <TextInput value={style} onChangeText={setStyle} style={styles.styleInput} placeholder="Music style" placeholderTextColor="#8B91A1" />
+          <TextInput value={style} onChangeText={setStyle} style={styles.styleInput} placeholder="သီချင်းပုံစံ (ဥပမာ - အေးဆေး၊ ဝမ်းနည်း)" placeholderTextColor="#8B91A1" />
         </Panel>
 
         <Pressable onPress={analyzeSong} disabled={busy} style={({ pressed }) => [styles.analyzeButton, pressed && styles.pressed, busy && styles.disabled]}>
@@ -422,7 +423,10 @@ const styles = StyleSheet.create({
   lyricsInput: { minHeight: 155, borderRadius: 16, backgroundColor: "#111725", color: "#F4F6FB", padding: 14, fontSize: 15, lineHeight: 24, borderWidth: 1, borderColor: "#303A50" },
   sampleButton: { alignSelf: "flex-start", paddingVertical: 5 },
   sampleButtonText: { color: "#F7B955", fontSize: 13, fontWeight: "700" },
-  instrumentRow: { flexDirection: "row", gap: 10 },
+  guitarOnlyCard: { minHeight: 82, borderRadius: 16, borderWidth: 1, borderColor: "#F7B955", backgroundColor: "#20283A", padding: 14, flexDirection: "row", alignItems: "center", gap: 13 },
+  guitarOnlyIcon: { color: "#F7B955", fontSize: 34 },
+  guitarOnlyCopy: { flex: 1, gap: 5 },
+  guitarOnlyTitle: { color: "#F4F6FB", fontSize: 16, fontWeight: "900" },
   instrumentButton: { flex: 1, minHeight: 76, borderRadius: 16, borderWidth: 1, borderColor: "#3C475C", backgroundColor: "#20283A", padding: 12, alignItems: "center", justifyContent: "center", gap: 2 },
   instrumentSelected: { backgroundColor: "#F7B955", borderColor: "#F7B955" },
   instrumentIcon: { color: "#D7DCE7", fontSize: 25 },
