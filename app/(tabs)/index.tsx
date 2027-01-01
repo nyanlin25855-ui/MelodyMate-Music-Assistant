@@ -1,6 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
+import { fetch as expoFetch } from "expo/fetch";
 import { useMemo, useState } from "react";
 import Constants from "expo-constants";
 import {
@@ -183,17 +184,21 @@ export default function HomeScreen() {
     setJob(null);
     setStatusText("အသံဖိုင်ကို server သို့ ပို့နေသည်…");
     try {
-      const body = new FormData();
-      // React Native 0.88 no longer accepts the legacy { uri, name, type }
-      // object as a FormData part. Expo File implements Blob and is supported.
+      // Use Expo fetch with its FileSystem File/Blob multipart implementation.
+      // This avoids the global fetch/FormData mismatch that can throw
+      // "Unsupported FormDataPart implementation" on native devices.
       const uploadFile = new File(audio.uri);
-      body.append("audio", uploadFile, audio.name);
+      const body = new FormData();
+      body.append("audio", uploadFile);
       body.append("lyrics", lyrics);
       body.append("instrument", instrument);
       body.append("key", "");
       body.append("style", style);
-      const response = await fetch(`${API_BASE}/v1/jobs`, { method: "POST", body });
-      if (!response.ok) throw new Error(`Upload failed (${response.status})`);
+      const response = await expoFetch(`${API_BASE}/v1/jobs`, {
+        method: "POST",
+        body,
+      });
+            if (!response.ok) throw new Error(`Upload failed (${response.status})`);
       const created = (await response.json()) as { job_id: string };
       setPhase("analyzing");
       setProgress(15);
