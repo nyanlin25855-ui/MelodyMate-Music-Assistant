@@ -153,7 +153,7 @@ export default function HomeScreen() {
   }
 
   async function pollJob(jobId: string) {
-    for (let attempt = 0; attempt < 120; attempt += 1) {
+    for (let attempt = 0; attempt < 240; attempt += 1) {
       const response = await fetch(`${API_BASE}/v1/jobs/${jobId}`);
       if (!response.ok) throw new Error(`Job status ${response.status}`);
       const next = (await response.json()) as JobStatus;
@@ -170,7 +170,7 @@ export default function HomeScreen() {
       }
       await new Promise((resolve) => setTimeout(resolve, 2500));
     }
-    throw new Error("Job timeout");
+    throw new Error("Job timeout after 10 minutes");
   }
 
   async function analyzeSong() {
@@ -189,7 +189,7 @@ export default function HomeScreen() {
       // "Unsupported FormDataPart implementation" on native devices.
       const uploadFile = new File(audio.uri);
       const body = new FormData();
-      body.append("audio", uploadFile);
+      body.append("audio", uploadFile, audio.name);
       body.append("lyrics", lyrics);
       body.append("instrument", instrument);
       body.append("key", "");
