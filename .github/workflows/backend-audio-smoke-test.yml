@@ -26,7 +26,7 @@ jobs:
           curl --fail --silent --show-error --max-time 90 https://music-cloud-backend-2.onrender.com/health/audio-test.mp3 -o guitar-test.mp3
           test -s guitar-test.mp3
           ffprobe -v error -show_entries format=duration -of csv=p=0 guitar-test.mp3
-          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["ok"] is True; assert d["backing"]["rms_dbfs"] > -65; assert d["mixed"]["rms_dbfs"] > -55; assert d["backing"]["duration_seconds"] >= 29; assert abs(d["mixed_mp3"]["duration_seconds"]-30) <= 1; print("PASS: 30-second sampled guitar MP3 rendered")' "$response"
+          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["ok"] is True; assert d["backing"]["rms_dbfs"] > -65; assert d["mixed_mp3"]["rms_dbfs"] > -55; assert d["backing"]["duration_seconds"] >= 29; assert abs(d["mixed_mp3"]["duration_seconds"]-30) <= 1; print("PASS: 30-second sampled guitar MP3 rendered")' "$response"
 
       - name: Upload a multipart 30-second vocal job and verify exported files
         shell: bash
