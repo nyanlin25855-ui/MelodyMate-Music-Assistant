@@ -8,7 +8,7 @@ on:
 jobs:
   audio-smoke-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - name: Install FFmpeg
         run: |
@@ -19,21 +19,24 @@ jobs:
         run: |
           curl --fail --silent --show-error https://music-cloud-backend-2.onrender.com/health
 
-      - name: Generate backing and mix synthetic vocal
+      - name: Generate 30-second sampled acoustic guitar test MP3
         run: |
-          response="$(curl --fail --silent --show-error --max-time 180 https://music-cloud-backend-2.onrender.com/health/audio-test)"
+          response="$(curl --fail --silent --show-error --max-time 240 https://music-cloud-backend-2.onrender.com/health/audio-test)"
           echo "$response"
-          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["ok"] is True; assert d["backing"]["rms_dbfs"] > -65; assert d["mixed"]["rms_dbfs"] > -55; assert d["backing"]["duration_seconds"] >= 7; print("PASS: audible backing and vocal+backing mix verified")' "$response"
+          curl --fail --silent --show-error --max-time 90 https://music-cloud-backend-2.onrender.com/health/audio-test.mp3 -o guitar-test.mp3
+          test -s guitar-test.mp3
+          ffprobe -v error -show_entries format=duration -of csv=p=0 guitar-test.mp3
+          python -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["ok"] is True; assert d["backing"]["rms_dbfs"] > -65; assert d["mixed"]["rms_dbfs"] > -55; assert d["backing"]["duration_seconds"] >= 29; assert abs(d["mixed_mp3"]["duration_seconds"]-30) <= 1; print("PASS: 30-second sampled guitar MP3 rendered")' "$response"
 
-      - name: Upload a real multipart audio job and verify exported files
+      - name: Upload a multipart 30-second vocal job and verify exported files
         shell: bash
         run: |
           set -euo pipefail
-          ffmpeg -nostdin -y -f lavfi -i "sine=frequency=220:duration=16:sample_rate=44100" -ac 1 -c:a pcm_s16le vocal-test.wav
+          ffmpeg -nostdin -y -f lavfi -i "sine=frequency=220:duration=30:sample_rate=44100" -ac 1 -c:a pcm_s16le vocal-test.wav
           created="$(curl --fail --silent --show-error --max-time 90 \
             -F "audio=@vocal-test.wav;type=audio/wav" \
             -F "lyrics=[Verse 1] Test melody" \
-            -F "instrument=band" \
+            -F "instrument=guitar" \
             -F "style=emotional Burmese pop ballad" \
             https://music-cloud-backend-2.onrender.com/v1/jobs)"
           echo "Created job: $created"
@@ -43,7 +46,7 @@ jobs:
           import json, os, time, urllib.request
           base = "https://music-cloud-backend-2.onrender.com"
           job_id = os.environ["JOB_ID"]
-          for attempt in range(90):
+          for attempt in range(240):
               with urllib.request.urlopen(f"{base}/v1/jobs/{job_id}", timeout=30) as response:
                   job = json.load(response)
               print(f"job state={job.get('state')} progress={job.get('progress')} message={job.get('message')}")
